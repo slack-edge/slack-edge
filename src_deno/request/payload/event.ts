@@ -114,6 +114,7 @@ export type AnySlackEvent =
   | TeamRenameEvent
   | TokensRevokedEvent
   | UserChangeEvent
+  | UserGuestStatusChangedEvent
   | UserHuddleChangedEvent
   | UserProfileChangedEvent
   | UserStatusChangedEvent
@@ -180,6 +181,8 @@ export type SupportedEventType =
   // TODO: confirming Slack support team if these are really deleted
   | "user_status_changed"
   | "user_profile_changed"
+  // TODO: remove once slack-web-api-client's AnyEventType includes it (slack-edge/slack-web-api-client#135)
+  | "user_guest_status_changed"
   | "user_huddle_changed";
 
 /**
@@ -1125,6 +1128,18 @@ export interface UserChangeEvent extends SlackEvent<"user_change"> {
     is_workflow_bot?: boolean;
     who_can_share_contact_card: string;
   };
+  cache_ts: number;
+  event_ts: string;
+}
+
+// Sent when a user's guest status changes: member <-> single/multi-channel guest,
+// single-channel <-> multi-channel guest, or guest -> deactivated guest. Requires users:read.
+// Newly invited guests trigger team_join instead.
+// https://docs.slack.dev/reference/events/user_guest_status_changed
+export interface UserGuestStatusChangedEvent
+  extends SlackEvent<"user_guest_status_changed"> {
+  type: "user_guest_status_changed";
+  user: UserChangeEvent["user"];
   cache_ts: number;
   event_ts: string;
 }
