@@ -1,5 +1,5 @@
 import { assert, test, describe } from "vitest";
-import { AppMentionEvent } from "../src/index";
+import { AppMentionEvent, UserGuestStatusChangedEvent } from "../src/index";
 
 describe("Events", () => {
   test("app_mention", () => {
@@ -91,5 +91,60 @@ describe("Events", () => {
       event_ts: "1707806347.397809",
     };
     assert.equal(event.type, "app_mention");
+  });
+  test("user_guest_status_changed", () => {
+    const event: UserGuestStatusChangedEvent = {
+      type: "user_guest_status_changed",
+      user: {
+        id: "U1234567",
+        team_id: "T1234567",
+        name: "sandraslacksalot",
+        deleted: false,
+        color: "4bbe2e",
+        real_name: "Sandra Slacksalot",
+        tz: "America/Los_Angeles",
+        tz_label: "Pacific Daylight Time",
+        tz_offset: -25200,
+        profile: {
+          title: "",
+          phone: "",
+          skype: "",
+          real_name: "Sandra Slacksalot",
+          real_name_normalized: "Sandra Slacksalot",
+          display_name: "sandraslacksalot",
+          display_name_normalized: "sandraslacksalot",
+          fields: {},
+          status_text: "",
+          status_text_canonical: "",
+          status_emoji: "",
+          status_emoji_display_info: [],
+          status_expiration: 0,
+          avatar_hash: "g12345678910",
+          first_name: "Sandra",
+          last_name: "Slacksalot",
+          image_24: "https://a.slack-edge.com/img_24.jpg",
+          image_32: "https://a.slack-edge.com/img_32.jpg",
+          image_48: "https://a.slack-edge.com/img_48.jpg",
+          image_72: "https://a.slack-edge.com/img_72.jpg",
+          image_192: "https://a.slack-edge.com/img_192.jpg",
+          image_512: "https://a.slack-edge.com/img_512.jpg",
+          team: "T1234567",
+        },
+        is_admin: false,
+        is_owner: false,
+        is_primary_owner: false,
+        is_restricted: true,
+        is_ultra_restricted: false,
+        is_bot: false,
+        is_app_user: false,
+        updated: 1758000000,
+        is_email_confirmed: true,
+        who_can_share_contact_card: "EVERYONE",
+        locale: "en-US",
+      },
+      cache_ts: 1758000000,
+      event_ts: "1758000000.000100",
+    };
+    assert.equal(event.type, "user_guest_status_changed");
   });
 });
