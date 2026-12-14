@@ -82,6 +82,7 @@ export type AnySlackEvent =
   | IMOpenEvent
   | InviteRequestedEvent
   | LinkSharedEvent
+  | ManagedAppDeletedEvent
   | MemberJoinedChannelEvent
   | MemberLeftChannelEvent
   | AnyMessageEvent
@@ -172,6 +173,8 @@ export type AnySlackAssistantThreadEvent =
 
 export type SupportedEventType =
   | AnyEventType
+  // TODO: remove once slack-web-api-client's AnyEventType includes it (slack-edge/slack-web-api-client#138)
+  | "managed_app_deleted"
   // TODO: confirming Slack support team if these are really deleted
   | "user_status_changed"
   | "user_profile_changed"
@@ -253,6 +256,31 @@ export interface AppHomeOpenedEvent extends SlackEvent<"app_home_opened"> {
   tab: "home" | "messages";
   view?: HomeTabView;
   event_ts: string;
+  // sent when the app is subscribed to the app_context_changed event
+  context?: AppContext;
+}
+
+/**
+ * What the user is currently viewing, ordered by relevance.
+ * Sent to apps subscribed to the app_context_changed event, as `context` on app_home_opened
+ * and as `app_context` on message events.
+ * @see https://docs.slack.dev/reference/events/app_context_changed
+ */
+export interface AppContext {
+  entities?: AppContextEntity[];
+}
+
+export interface AppContextEntity {
+  type: "slack#/types/channel_id" | "slack#/types/canvas_id" | "slack#/types/list_id" | "slack#/types/message_context" | string;
+  // a channel, canvas or list ID, or { message_ts, channel_id } for slack#/types/message_context
+  value:
+    | string
+    | {
+        message_ts: string;
+        channel_id: string;
+      };
+  team_id?: string;
+  enterprise_id?: string;
 }
 
 export interface AppInstalledEvent extends SlackEvent<"app_installed"> {
@@ -753,6 +781,14 @@ export interface LinkSharedEvent extends SlackEvent<"link_shared"> {
   }[];
   unfurl_id?: string;
   source?: string;
+  event_ts: string;
+}
+
+// Add to Slack: sent to the manager app when one of its managed apps is deleted
+// https://docs.slack.dev/reference/events/managed_app_deleted
+export interface ManagedAppDeletedEvent extends SlackEvent<"managed_app_deleted"> {
+  type: "managed_app_deleted";
+  app_id: string;
   event_ts: string;
 }
 
@@ -1491,6 +1527,8 @@ export interface GenericMessageEvent extends SlackEvent<"message"> {
   parent_user_id?: string;
 
   assistant_thread?: Record<string, unknown>;
+  // sent when the app is subscribed to the app_context_changed event
+  app_context?: AppContext;
 
   // TODO: optional types that maybe should flow into other subtypes?
   is_starred?: boolean;
