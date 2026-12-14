@@ -1,5 +1,5 @@
 import { assert, test, describe } from "vitest";
-import { AppMentionEvent } from "../src/index";
+import { AnySlackEvent, AppHomeOpenedEvent, AppMentionEvent, GenericMessageEvent, ManagedAppDeletedEvent } from "../src/index";
 
 describe("Events", () => {
   test("app_mention", () => {
@@ -91,5 +91,51 @@ describe("Events", () => {
       event_ts: "1707806347.397809",
     };
     assert.equal(event.type, "app_mention");
+  });
+
+  test("managed_app_deleted", () => {
+    const event: ManagedAppDeletedEvent = {
+      type: "managed_app_deleted",
+      app_id: "A12345678",
+      event_ts: "1757550000.000100",
+    };
+    const anyEvent: AnySlackEvent = event;
+    assert.equal(anyEvent.type, "managed_app_deleted");
+  });
+
+  test("app context on app_home_opened and message events", () => {
+    const homeOpened: AppHomeOpenedEvent = {
+      type: "app_home_opened",
+      user: "U012345ABCDE",
+      channel: "D0123ABCDEF",
+      tab: "messages",
+      event_ts: "1782919931.619439",
+      context: {
+        entities: [
+          {
+            type: "slack#/types/message_context",
+            value: { message_ts: "1782919931.619439", channel_id: "C01AB234CDE" },
+            team_id: "T012345ABCDE",
+          },
+          { type: "slack#/types/channel_id", value: "C012345ABCDE", team_id: "T01A2B3C4D" },
+        ],
+      },
+    };
+    assert.equal(homeOpened.context?.entities?.length, 2);
+
+    const message: GenericMessageEvent = {
+      type: "message",
+      subtype: undefined,
+      user: "U012345ABCDEF",
+      text: "What's the latest on agents?",
+      app_context: {
+        entities: [{ type: "slack#/types/channel_id", value: "C0123456ABC", team_id: "T0123ABCDEF" }],
+      },
+      channel: "D01ABCDEFG9",
+      channel_type: "im",
+      ts: "1782919931.619439",
+      event_ts: "1782919931.619439",
+    };
+    assert.equal(message.app_context?.entities?.[0].value, "C0123456ABC");
   });
 });
