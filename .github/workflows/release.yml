@@ -1,0 +1,85 @@
+name: Release
+
+# Merging a "version X.Y.Z" pull request releases that version: npm publish, then a
+# vX.Y.Z tag and GitHub release. Pushes that leave the version alone do nothing.
+# npm trusts this file by name, so renaming it breaks publishing (see RELEASING.md).
+
+on:
+  push:
+    branches: [ main ]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Check whether this version is already tagged
+      id: version
+      env:
+        REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+      run: |
+        version=$(jq -er .version package.json)
+        tags=$(git ls-remote --tags "$REPO_URL" "refs/tags/v$version")
+        if [ -z "$tags" ]; then release=true; else release=false; fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "release=$release" >> "$GITHUB_OUTPUT"
+        echo "v$version: release=$release"
+
+  publish:
+    needs: check
+    if: ${{ needs.check.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24.x
+        package-manager-cache: false
+    - run: npm ci --ignore-scripts
+    - run: npm run build:clean
+    - run: npm run ci-test --if-present
+    - name: Publish to npm
+      env:
+        VERSION: ${{ needs.check.outputs.version }}
+      run: |
+        name=$(jq -er .name package.json)
+        status=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/$VERSION")
+        case "$status" in
+          200) echo "$name@$VERSION is already on npm, skipping publish" ;;
+          404) npm publish --ignore-scripts ;;
+          *) echo "::error::npm returned HTTP $status for $name@$VERSION"; exit 1 ;;
+        esac
+
+  github-release:
+    needs: [ check, publish ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+    - name: Tag and create the GitHub release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        TAG: v${{ needs.check.outputs.version }}
+      run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
