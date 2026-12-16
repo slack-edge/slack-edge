@@ -1,60 +1,52 @@
 # Releasing
 
-Publishing `slack-edge` to npm is manual. The version bump goes through a pull request; the publish itself happens locally from `main` after the PR merges.
-
-## Prerequisites
-
-- Push access to `slack-edge/slack-edge`.
-- An npm account with publish rights to the `slack-edge` package (`npm whoami` to check; `npm login` if not).
+Merging a `version X.Y.Z` pull request releases `slack-edge`. Nobody needs to run `npm publish` or enter a one-time password.
 
 ## Steps
 
-1. **Sync `main` and create a release branch.**
+1. **Bump the version** on a branch off `main`. This updates `package.json` and `package-lock.json`:
    ```sh
-   git checkout main && git pull
-   git checkout -b version-X.Y.Z
+   npm version X.Y.Z --no-git-tag-version
    ```
+2. **Open a PR titled `version X.Y.Z`** and merge it once CI is green.
 
-2. **Bump the version** in `package.json` following semver, then refresh `package-lock.json` so both files stay in sync:
-   ```sh
-   npm install --package-lock-only
-   ```
+The [Release workflow](.github/workflows/release.yml) then:
 
-3. **Verify the build and tests pass.**
-   ```sh
-   npm ci
-   npm run build:clean
-   npm run ci-test
-   ```
+- reruns the build and tests
+- publishes to npm with a provenance attestation
+- tags the commit `vX.Y.Z`
+- creates a GitHub release with notes generated from the merged PRs
 
-4. **Commit, push, and open a PR** against `main` using the existing convention:
-   ```sh
-   git commit -am "version X.Y.Z"
-   git push -u origin version-X.Y.Z
-   gh pr create --base main --title "version X.Y.Z"
-   ```
-   Get the PR reviewed and merged before continuing.
+It runs on every push to `main` and does nothing if `vX.Y.Z` is already tagged.
 
-5. **Return to `main` and pull the merged commit.**
-   ```sh
-   git checkout main && git pull
-   ```
+## One-time setup
 
-6. **Inspect the tarball** before shipping it.
-   ```sh
-   npm pack --dry-run
-   ```
-   Confirm the top-level entries are `dist/`, `LICENSE.txt`, `README.md`, and `package.json` — nothing else.
+The workflow uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so there is no npm token in this repo. A maintainer of the npm package has to connect it once, with 2FA enabled on their account:
 
-7. **Publish to npm.** The `prepublishOnly` script runs `build:clean` automatically, so the tarball is always built fresh from source.
-   ```sh
-   npm publish
-   ```
+```sh
+npm login
+npm trust github slack-edge --file release.yml --repo slack-edge/slack-edge --allow-publish
+```
 
-8. **Tag the release** and push the tag. Match the latest tag style (`vX.Y.Z`):
-   ```sh
-   git tag vX.Y.Z
-   git push --tags
-   ```
+Renaming `release.yml` breaks this connection until it is set up again.
 
-9. **Create a GitHub release** against the new tag with a short changelog.
+## If a release fails
+
+Fix the cause, then use **Re-run failed jobs** on the workflow run. A version that already reached npm is not published twice.
+
+To publish by hand instead, run this from an up-to-date `main`:
+
+```sh
+npm login
+npm publish
+```
+
+Then re-run the failed jobs to create the tag and GitHub release.
+
+## Verifying the release
+
+```sh
+curl -s https://registry.npmjs.org/slack-edge | jq '."dist-tags".latest'
+```
+
+npm can take a few minutes to show a new version.
